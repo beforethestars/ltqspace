@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>sách / truyện</title>
+<title>tài liệu nghiên cứu gay học</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Crimson+Pro:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap">
 <style>
@@ -224,6 +224,7 @@ textarea:focus{border-color:var(--fg)}
   <div class="act2"><button type="button" class="pill dark" id="brest">khôi phục từ ô trên</button></div>
   <label>Nhập từ CSV (Google Sheet / Notion)<input type="file" id="bcsv" accept=".csv,text/csv"></label>
   <div class="act2"><button type="button" class="pill dark" id="bimp" hidden>nhập</button></div>
+  <div class="act2"><button type="button" class="pill del" id="bdel">xóa tất cả truyện</button></div>
   <p class="hint" id="bmsg"></p>
 </div></dialog>
 <script>
@@ -270,11 +271,11 @@ function card(b){
   const bd=b.bk?'<span class="bd blk">blacklist</span>':b.rc?'<span class="bd rec">đề cử</span>':"";
   return `<div class="book${b.bk?" bl":""}"><div class="cv"><button class="cover" data-id="${b.id}" style="background:linear-gradient(160deg,${g[0]},${g[1]})"><span class="ct">${esc(b.t)}</span>${b.au?`<span class="ca">${esc(b.au)}</span>`:""}${b.img?`<img src="${esc(imgUrl(b.img))}" referrerpolicy="no-referrer" loading="lazy" alt="">`:""}</button>${bd}</div>
   <div class="bt">${esc(b.t)}</div><div class="au">${esc(b.au)}</div>${low}${b.nt?`<button class="rev" data-id="${b.id}" data-rv="1">1 review</button>`:""}</div>`}
-function sorted(a){const c=[...a].sort((x,y)=>y.id-x.id);
+function sorted(a,k){const c=[...a].sort((x,y)=>y.id-x.id);
   if(view=="a to z")c.sort((x,y)=>x.t.localeCompare(y.t,"vi"));
   if(view=="top rated")c.sort((x,y)=>y.s-x.s);
   if(view=="đã thêm gần đây")c.sort((x,y)=>y.id-x.id);
-  if(view=="tiến độ đọc")c.sort((x,y)=>pct(y)-pct(x));
+  if(view=="tiến độ đọc"&&k=="reading")c.sort((x,y)=>pct(y)-pct(x));
   return c}
 const OPEN={},N=14;
 const shown=(k,a,n=N)=>OPEN[k]?a:a.slice(0,n);
@@ -292,7 +293,7 @@ function render(){
   const hay=b=>norm([b.t,b.au,b.cp,b.cat,(b.gn||[]).join(" "),b.s?b.s+" sao":""].join(" "));
   const list=S.filter(b=>inTab(b,tag)&&(!sub||b.cat==sub)&&fg.every(g=>(b.gn||[]).includes(g))&&(fr==""||(fr=="0"?!b.s:b.s>=+fr))&&qs.every(t=>hay(b).includes(t)));
   $("shelves").innerHTML=["all","rec","reading","finished","pending"].map(k=>{
-    const a=sorted(k=="all"?list:k=="rec"?list.filter(b=>b.rc&&!b.bk):list.filter(b=>b.sh==k));
+    const a=sorted(k=="all"?list:k=="rec"?list.filter(b=>b.rc&&!b.bk):list.filter(b=>b.sh==k),k);
     return `<section><h2>${SH[k]}<small>${a.length}</small></h2><div class="row${OPEN["l"+k]?" wrap":""}">${a.length?shown("l"+k,a).map(card).join(""):'<span class="empty">chưa có truyện nào</span>'}</div>${more("l"+k,a.length)}</section>`}).join("")}
 function cadd(){const v=($("cnew").value||"").trim();if(!v||!GRP[tag])return;if(Object.values(GRP).flat().some(x=>norm(x)==norm(v)))return;GRP[tag].push(v);saveC();render();const i=$("cnew");if(i)i.focus()}
 document.addEventListener("keydown",e=>{if(e.target.id=="cnew"&&e.key=="Enter"){e.preventDefault();cadd()}});
@@ -341,7 +342,11 @@ $("f").onsubmit=()=>{const dv=id=>{const v=$(id).value;return $("dm").value=="ye
     d1:dv("d1"),d2:$("dm").value=="year"?"":dv("d2"),rc:$("rc").checked,bk:$("bk").checked,s:rate,ch:+$("ch").value||0,tot:+$("tot").value||0,p:lp};
   if(cur){Object.assign(cur,d)}else S.push({id:Date.now(),...d});
   save();if(sub&&d.cat!=sub)sub="";render()};
-$("bkp").onclick=()=>{$("bt").value=JSON.stringify({v:2,keys:{archive_v1:JSON.stringify(S),archive_gen:JSON.stringify(GEN),archive_cats:JSON.stringify(GRP)}});$("bmsg").textContent="";armR=false;$("brest").textContent="khôi phục từ ô trên";$("bdlg").showModal()};
+let armAll=false;
+$("bdel").onclick=()=>{if(!S.length){$("bmsg").textContent="Chưa có truyện nào để xóa.";return}
+  if(!armAll){armAll=true;$("bdel").textContent="bấm lần nữa để xóa "+S.length+" truyện";$("bmsg").textContent="Cảnh báo: sẽ xóa toàn bộ truyện, và nếu đang đồng bộ thì bản trên cloud cũng bị xóa theo. Hãy sao chép mã sao lưu ở trên trước.";return}
+  armAll=false;$("bdel").textContent="xóa tất cả truyện";const n=S.length;S=[];save();render();$("bmsg").textContent="Đã xóa "+n+" truyện."};
+$("bkp").onclick=()=>{armAll=false;$("bdel").textContent="xóa tất cả truyện";$("bt").value=JSON.stringify({v:2,keys:{archive_v1:JSON.stringify(S),archive_gen:JSON.stringify(GEN),archive_cats:JSON.stringify(GRP)}});$("bmsg").textContent="";armR=false;$("brest").textContent="khôi phục từ ô trên";$("bdlg").showModal()};
 $("bclose").onclick=()=>$("bdlg").close();
 $("bcopy").onclick=async()=>{const t=$("bt");t.select();let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand("copy")}catch(x){}}$("bmsg").textContent=ok?"Đã sao chép.":"Không sao chép tự động được. Hãy bấm giữ vào ô rồi chọn sao chép."};
 $("bdl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("bt").value],{type:"application/json"}));a.download="my-archive-backup.json";document.body.appendChild(a);a.click();a.remove();$("bmsg").textContent="Nếu file không tải về, hãy dùng nút sao chép."};
